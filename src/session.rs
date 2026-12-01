@@ -191,6 +191,10 @@ impl Theses {
         let Ok(resp) = self.get_waiting(&req) else {
             return false;
         };
+        // a 404 or 500 page carries no CAPTCHA and no invitation to log in either
+        if resp.status >= 400 {
+            return false;
+        }
         let text = Page::parse(&resp.text(), &resp.url).text();
         is_signed_in(&text) || (url.is_some() && !is_gated(&text))
     }
@@ -218,7 +222,7 @@ impl Theses {
             Ok(p) => p,
             Err(e) => return Ok(json!({"error": format!("could not reach {host}: {}", e.class)})),
         };
-        if !is_signed_in(&Page::parse(&probe.text(), &probe.url).text()) {
+        if probe.status >= 400 || !is_signed_in(&Page::parse(&probe.text(), &probe.url).text()) {
             return Ok(json!({
                 "host": host,
                 "result": "that cookie does not sign you in",

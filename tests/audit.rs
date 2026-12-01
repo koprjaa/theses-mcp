@@ -320,3 +320,39 @@ fn a_page_is_read_up_to_a_limit_and_no_further() {
     assert!(r.body.len() <= 16 * 1024 * 1024, "{}", r.body.len());
     assert!(r.body.len() > 1024 * 1024);
 }
+
+#[test]
+fn an_error_page_is_not_taken_for_a_session() {
+    // a wrong thesis link answers 404 without a CAPTCHA; that used to be stored as "signed in"
+    let error_page = |status: u16| {
+        let home = tempfile::tempdir().unwrap();
+        let mock = Mock::new(move |_| {
+            let mut r = reply(signed_in_page().as_bytes(), "text/html; charset=utf-8");
+            r.status = status;
+            Ok(r)
+        });
+        (
+            Theses::new(mock, home.path().join(".theses-mcp"), None),
+            home,
+        )
+    };
+    let cookie = Cookie {
+        name: "s".into(),
+        value: "1".into(),
+        domain: "is.slu.cz".into(),
+    };
+    let thesis = Some("https://is.slu.cz/th/zzz/");
+
+    let (app, _home) = error_page(404);
+    assert!(!app.verify(std::slice::from_ref(&cookie), "is.slu.cz", thesis));
+    assert!(!app.verify(std::slice::from_ref(&cookie), "is.slu.cz", None));
+    let (app, _home) = error_page(500);
+    let out = app.use_cookie("is.slu.cz", "abc").unwrap();
+    assert_eq!(out["result"], "that cookie does not sign you in", "{out}");
+    assert!(app.authenticated_hosts().is_empty());
+
+    // the same page with 200 still counts, with and without a thesis link
+    let (app, _home) = error_page(200);
+    assert!(app.verify(std::slice::from_ref(&cookie), "is.slu.cz", thesis));
+    assert!(app.verify(&[cookie], "is.slu.cz", None));
+}
