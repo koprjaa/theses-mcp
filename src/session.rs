@@ -128,9 +128,14 @@ impl Theses {
         // two saves at once would each read the old file and the later rename would drop
         // the other's host; the same temp file would also be written twice
         let _saving = SAVING.lock().unwrap_or_else(|e| e.into_inner());
-        let existing = std::fs::read_to_string(self.cookie_file()).ok();
+        // only a missing file means "nothing saved yet"; bytes that are not UTF-8 are a
+        // broken file and go the .bad route below
+        let existing = match std::fs::read(self.cookie_file()) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            read => Some(read.map_err(io)?),
+        };
         let mut saved: Map<String, Value> =
-            match existing.as_deref().map(serde_json::from_str::<Value>) {
+            match existing.as_deref().map(serde_json::from_slice::<Value>) {
                 None => Map::new(),
                 Some(Ok(Value::Object(o))) => o,
                 // keep what cannot be read; overwriting it would lose every other host's session

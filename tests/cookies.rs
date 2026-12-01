@@ -117,3 +117,15 @@ fn two_sessions_saved_at_once_are_both_kept() {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[test]
+fn a_cookie_file_that_is_not_text_is_kept_aside_not_overwritten() {
+    // read_to_string fails on bytes that are not UTF-8; that used to pass for "no file"
+    let dir = store("binary");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("cookies.json"), b"{\"a.cz\": \xff\xfe}").unwrap();
+    let t = Theses::new(Mock::new(|_| unreachable!()), dir.clone(), None);
+    t.store_session("b.cz", &[cookie("b.cz")]).unwrap();
+    assert!(dir.join("cookies.json.bad").exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
