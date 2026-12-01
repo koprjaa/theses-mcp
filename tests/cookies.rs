@@ -84,3 +84,36 @@ fn a_secure_cookie_does_not_travel_over_http() {
     let secure = jar.cookies(&url).unwrap();
     assert!(secure.to_str().unwrap().contains("s=1"));
 }
+
+#[test]
+fn two_sessions_saved_at_once_are_both_kept() {
+    // an AI client may call use_cookie for two schools in parallel; the later write must not
+    // drop the host the other one just saved
+    for round in 0..20 {
+        let dir = store(&format!("parallel-{round}"));
+        let t = std::sync::Arc::new(Theses::new(
+            Mock::new(|_| unreachable!()),
+            dir.clone(),
+            None,
+        ));
+        let hosts: Vec<String> = (0..8).map(|i| format!("h{i}.cz")).collect();
+        let workers: Vec<_> = hosts
+            .iter()
+            .cloned()
+            .map(|h| {
+                let t = t.clone();
+                std::thread::spawn(move || t.store_session(&h, &[cookie(&h)]).unwrap())
+            })
+            .collect();
+        for w in workers {
+            w.join().unwrap();
+        }
+        let saved: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("cookies.json")).unwrap())
+                .unwrap();
+        for h in &hosts {
+            assert!(saved[h].is_array(), "round {round}: {h} lost from {saved}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

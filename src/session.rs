@@ -15,6 +15,9 @@ use std::sync::{Arc, Mutex};
 /// link proves nothing. The invitation to log in is what disappears once you have.
 const SIGNED_OUT: [&str; 4] = ["Přihlásit se", "Přihlásit sa", "Log in", "Login"];
 
+/// One writer of `cookies.json` at a time, across every tool call.
+static SAVING: Mutex<()> = Mutex::new(());
+
 pub fn is_gated(text: &str) -> bool {
     text.contains("opište") || text.to_lowercase().contains("captcha")
 }
@@ -122,6 +125,9 @@ impl Theses {
     /// Write the session for `host` into `cookies.json` (mode 0600) and attach it.
     pub fn store_session(&self, host: &str, cookies: &[Cookie]) -> Result<()> {
         let io = |e: std::io::Error| crate::error::Error::new("OSError", e.to_string());
+        // two saves at once would each read the old file and the later rename would drop
+        // the other's host; the same temp file would also be written twice
+        let _saving = SAVING.lock().unwrap_or_else(|e| e.into_inner());
         let existing = std::fs::read_to_string(self.cookie_file()).ok();
         let mut saved: Map<String, Value> =
             match existing.as_deref().map(serde_json::from_str::<Value>) {
