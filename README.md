@@ -44,19 +44,11 @@ fulltext(id_or_url="7lfo74")
 
 Use a record's code or URL for `detail` and `fulltext`. Search accepts `AND`, `OR`, and quoted phrases. Your client exposes the remaining tool parameters.
 
-`fulltext` returns file links, not extracted text. Check its `files` and `note` fields for availability. Some repositories require login or show a CAPTCHA. Call `login` with the repository host to sign in using your own account. Sessions persist in `~/.theses-mcp/cookies.json`; delete that file to forget them. The file format is the one the earlier Python version wrote, so saved sessions keep working.
+`fulltext` returns file links, not extracted text. Check its `files` and `note` fields for availability. Some repositories require login or show a CAPTCHA.
 
-## Browser login
+Call `login` with the repository host to sign in with your own account. It opens a Chromium-family browser (Chrome, Edge, Brave, Vivaldi, Opera or Chromium) with its own profile in `~/.theses-mcp/browser` and reads back only the cookies of that host. On Windows it uses your default browser if that is a Chromium build; on macOS and Linux it uses the first Chromium-family browser it finds. With `attach=true` it uses a browser already running with `--remote-debugging-port`. Firefox and Safari can't be driven, so copy a cookie from their developer tools and pass it to `use_cookie`.
 
-`login` opens a window of a Chromium-family browser (Chrome, Edge, Brave, Vivaldi, Opera, or Chromium) with a profile of its own in `~/.theses-mcp/browser`, and reads back only the cookies of the host you sign in to. It talks to the browser over the Chrome DevTools Protocol, so nothing is downloaded.
-
-- On Windows it opens your default browser if that is a Chromium build. On macOS and Linux there is no cheap way to ask, so it uses the first Chromium-family browser it finds at the usual places.
-- Firefox and Safari cannot be driven. Use `use_cookie` with a cookie copied from the browser's developer tools instead.
-- `attach=true` uses a browser that is already running with `--remote-debugging-port`.
-
-## Check
-
-`theses-mcp --selftest` runs the parsers against the live sites. It makes several dozen requests, so run it by hand now and then, not in CI.
+Sessions persist in `~/.theses-mcp/cookies.json`; delete that file to forget them. Files saved by the earlier Python version still work.
 
 ## License
 
