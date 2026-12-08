@@ -297,7 +297,12 @@ fn a_cookie_is_checked_after_the_placeholder_page_has_been_waited_out() {
 fn a_placeholder_that_never_goes_away_is_given_up_on() {
     let (app, asked, _home) = app_over(vec![PLACEHOLDER.into()]);
     let out = app.use_cookie("theses.cz", "abc").unwrap();
-    assert_eq!(out["result"], "that cookie does not sign you in");
+    // an overloaded site says nothing about the cookie; refusing it would send the user
+    // off to copy a cookie that was fine
+    assert_eq!(
+        out["error"], "could not reach theses.cz: RetryError",
+        "{out}"
+    );
     assert_eq!(
         asked.load(Ordering::SeqCst),
         4,

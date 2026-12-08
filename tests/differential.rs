@@ -169,7 +169,8 @@ fn only_the_listed_scenarios_differ_from_python_on_purpose() {
         [
             "audit_detail_odd",
             "challenge_stub_page_shim_off",
-            "fulltext_dspace7_badjson"
+            "fulltext_dspace7_badjson",
+            "stub_forever"
         ]
     );
 }

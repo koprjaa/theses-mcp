@@ -37,5 +37,22 @@
   ],
   "saved_after": null,
   "authenticated": []
- }
+ },
+ "fixed": {
+  "results": [
+   {
+    "error": true,
+    "text": "Error executing tool search: RetryError: https://theses.cz/vyhledavani/ kept answering with a wait page instead of the content"
+   }
+  ],
+  "requests": [
+   "https://theses.cz/vyhledavani/?search=zlatý řez&start=1",
+   "https://theses.cz/vyhledavani/?search=zlatý řez&start=1",
+   "https://theses.cz/vyhledavani/?search=zlatý řez&start=1",
+   "https://theses.cz/vyhledavani/?search=zlatý řez&start=1"
+  ],
+  "saved_after": null,
+  "authenticated": []
+ },
+ "intentional": "the placeholder never went away; Python returned it as an empty result list, Rust says the site is overloaded instead of claiming there is nothing"
 }

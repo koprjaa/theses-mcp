@@ -141,19 +141,26 @@ fn get_obj<'a>(v: &'a Value, key: &str) -> Result<&'a Value> {
 
 impl Theses {
     /// GET, waiting out the placeholder pages the registry answers with under load. At most
-    /// four looks; the last one is returned whatever it is.
+    /// four looks. A placeholder that never goes away is an error: parsed as the page it
+    /// would read as "no results" or "record not found".
     pub fn get_waiting(&self, req: &Request) -> Result<Response> {
-        let mut last: Option<Response> = None;
-        for _ in 0..4 {
+        for look in 1..=4 {
             let r = self.http.get(req)?;
-            let delay = stub_delay(head_chars(&r.text(), 400));
-            last = Some(r);
-            match delay {
-                None => break,
+            match stub_delay(head_chars(&r.text(), 400)) {
+                None => return Ok(r),
+                Some(_) if look == 4 => {
+                    return Err(Error::new(
+                        "RetryError",
+                        format!(
+                            "{} kept answering with a wait page instead of the content",
+                            r.url
+                        ),
+                    ));
+                }
                 Some(d) => self.http.sleep(Duration::from_secs(d)),
             }
         }
-        Ok(last.expect("at least one attempt"))
+        unreachable!("the fourth look returns")
     }
 
     pub fn get_page(&self, url: &str) -> Result<Page> {
