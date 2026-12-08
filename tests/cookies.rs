@@ -129,3 +129,22 @@ fn a_cookie_file_that_is_not_text_is_kept_aside_not_overwritten() {
     assert!(dir.join("cookies.json.bad").exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_session_the_user_attached_does_not_travel_over_http() {
+    // a record may link to http://, and a redirect may drop to it; the user's own login
+    // (THESES_COOKIES, cookies.json, use_cookie, login) must not go out in clear text
+    let jar = Jar::default();
+    jar.attach(&Cookie {
+        name: "JSESSIONID".into(),
+        value: "secret".into(),
+        domain: "dspace.school.cz".into(),
+    });
+    let plain = url::Url::parse("http://dspace.school.cz/").unwrap();
+    assert!(jar.cookies(&plain).is_none());
+    let secure = url::Url::parse("https://dspace.school.cz/").unwrap();
+    assert_eq!(
+        jar.cookies(&secure).unwrap().to_str().unwrap(),
+        "JSESSIONID=secret"
+    );
+}

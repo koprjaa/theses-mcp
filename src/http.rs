@@ -151,6 +151,20 @@ impl Jar {
         });
     }
 
+    /// A session the user handed over (`THESES_COOKIES`, `cookies.json`, `login`). It goes
+    /// out on https only: a record linking to http:// must not carry the login in clear text.
+    pub fn attach(&self, cookie: &Cookie) {
+        self.add(cookie);
+        let key = (
+            cookie.name.clone(),
+            cookie.domain.trim_start_matches('.').to_string(),
+        );
+        let mut flagged = self.secure.lock().expect("jar lock");
+        if !flagged.contains(&key) {
+            flagged.push(key);
+        }
+    }
+
     /// The `Cookie` header value this host would receive.
     pub fn header_for(&self, host: &str) -> Option<String> {
         self.header(host, true)
@@ -162,8 +176,14 @@ impl Jar {
         let overlay = self.overlay.lock().expect("jar lock");
         let secure = self.secure.lock().expect("jar lock");
         let mut pairs: Vec<(String, String)> = Vec::new();
-        for c in jar.iter().chain(overlay.iter()) {
-            let only_https = c.name.starts_with("__Host-")
+        // overlay cookies are the user's, under test, and as private as attached ones
+        let tagged = jar
+            .iter()
+            .map(|c| (c, false))
+            .chain(overlay.iter().map(|c| (c, true)));
+        for (c, user) in tagged {
+            let only_https = user
+                || c.name.starts_with("__Host-")
                 || c.name.starts_with("__Secure-")
                 || secure.iter().any(|(n, d)| *n == c.name && *d == c.domain);
             if domain_matches(host, &c.domain) && (https || !only_https) {
@@ -428,6 +448,32 @@ impl Transport for ReqwestTransport {
     }
 
     fn attach(&self, cookie: &Cookie) {
-        self.jar.add(cookie);
+        self.jar.attach(cookie);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::cookie::CookieStore;
+
+    #[test]
+    fn a_cookie_under_test_stays_off_http() {
+        // use_cookie and login try cookies the user handed over; a redirect to http:// must
+        // not carry them in clear text
+        let jar = Jar::default();
+        *jar.overlay.lock().unwrap() = vec![Cookie {
+            name: "issession".into(),
+            value: "secret".into(),
+            domain: "is.school.cz".into(),
+        }];
+        assert!(
+            jar.cookies(&url::Url::parse("http://is.school.cz/").unwrap())
+                .is_none()
+        );
+        assert!(
+            jar.cookies(&url::Url::parse("https://is.school.cz/").unwrap())
+                .is_some()
+        );
     }
 }
